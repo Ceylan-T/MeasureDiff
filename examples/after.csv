@@ -1,0 +1,9 @@
+sample,metric,value,unit,source
+7,duration,2,s,raw-a:3
+007,duration,1000,ms,raw-b:2
+S2,duration,1001,ms,raw-a:4
+S3,volume,0,mL,raw-a:5
+S4,volume,1000,uL,raw-a:6
+S5,mass,00,mg,raw-a:7
+S6,duration,1000,ms,raw-b:8
+S8,mass,5,mg,raw-b:9
