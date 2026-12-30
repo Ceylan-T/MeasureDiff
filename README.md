@@ -38,6 +38,22 @@ Both examples intentionally report differences (exit 1).
 | 0 mg → 00 mg | equal | value text changed | equal |
 | 1000 ms → 1000 ms | equal | equal | changed |
 
+## Robotics timestamp example
+
+The [synthetic robotics CSV snapshots](examples/robotics/) illustrate comparing normalized event logs, not raw robot recordings. A stable `event_id` and `metric` identify each measurement: B and C intentionally share a log timestamp, so neither a timestamp nor row order is a valid event identifier. Whole nanoseconds are written as exact decimal seconds (`s`), without converting through floating point.
+
+```bash
+measurediff examples/robotics/before.csv examples/robotics/repacked.csv --key event_id --key metric --value value --unit unit --source source
+measurediff examples/robotics/repacked.csv examples/robotics/shifted.csv --key event_id --key metric --value value --unit unit --source source
+measurediff examples/robotics/repacked.csv examples/robotics/duplicate.csv --key event_id --key metric --value value --unit unit --source source
+```
+
+- Repacking and reordering: all six measurements are physically and textually equal, but all recorded source references change (exit 1).
+- A one-nanosecond shift: only B's log time changes (exit 1), despite the large epoch and no source-reference change.
+- Repeated event/metric identity: rejected as ambiguous, without a report (exit 2).
+
+The example assumes an external export has preserved stable event identity, clock meaning and clock domain. MeasureDiff neither parses MCAP nor validates clock synchronization, source authenticity, or physical robot behavior.
+
 ## Contract and limits
 
 - Long-form CSV, UTF-8 (BOM accepted), exact header names; repeat `--key` for composite identity. Empty key components, duplicate keys, duplicate headers, missing required columns, malformed syntax or inconsistent row width are input errors. No row pairing by order, key trimming, case folding, or integer coercion.

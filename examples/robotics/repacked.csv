@@ -1,0 +1,7 @@
+event_id,metric,value,unit,source
+C,sensor_time,1700000000.000000010,s,recording-B:0
+C,log_time,1700000000.000000010,s,recording-B:0
+A,sensor_time,1700000000.000000000,s,recording-B:1
+A,log_time,1700000000.000000000,s,recording-B:1
+B,sensor_time,1700000000.000000009,s,recording-B:2
+B,log_time,1700000000.000000010,s,recording-B:2
