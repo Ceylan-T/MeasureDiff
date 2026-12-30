@@ -38,6 +38,22 @@ measurediff examples/before.csv examples/after.csv --key sample --key metric --v
 | 0 mg → 00 mg | 相等 | 数值文本变化 | 相同 |
 | 1000 ms → 1000 ms | 相等 | 相同 | 变化 |
 
+## 机器人时间戳示例
+
+[合成机器人 CSV 快照](examples/robotics/) 展示如何比较归一化的事件日志，而非原始机器人记录。每个测量值使用稳定的 `event_id` 和 `metric` 标识：B 与 C 故意具有相同的日志时间戳，因此不能把时间戳或行序作为事件标识。整数纳秒转为精确十进制秒（`s`）文本，不经过浮点数转换。
+
+```bash
+measurediff examples/robotics/before.csv examples/robotics/repacked.csv --key event_id --key metric --value value --unit unit --source source
+measurediff examples/robotics/repacked.csv examples/robotics/shifted.csv --key event_id --key metric --value value --unit unit --source source
+measurediff examples/robotics/repacked.csv examples/robotics/duplicate.csv --key event_id --key metric --value value --unit unit --source source
+```
+
+- 重新打包并调整行序：六项测量的物理量和文本均相同，但记录来源引用全部变化（退出码 1）。
+- 一纳秒偏移：即使纪元时间很大，也能精确定位到 B 的日志时间变化；来源引用不变（退出码 1）。
+- 重复事件与指标组合键：因身份歧义而拒绝输入，不生成报告（退出码 2）。
+
+此示例假设外部导出过程已保留稳定事件标识、时钟含义及所属时钟域。MeasureDiff 不解析 MCAP，不验证时钟同步、来源真实性或机器人的实际物理行为。
+
 ## 数据约定和限制
 
 - 长表 CSV，UTF-8（接受 BOM），列名精确匹配；重复传入 `--key` 指定复合键。拒绝空键、重复键、重复表头、必需列缺失、CSV 语法异常或字段数量异常。不按行序配对、不修剪键或改变大小写，不将键转为数字。
