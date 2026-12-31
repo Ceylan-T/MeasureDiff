@@ -1,0 +1,24 @@
+{
+  "schema_version": 1,
+  "rules": [
+    {
+      "name": "duration budget",
+      "match": {
+        "metric": "duration"
+      },
+      "unit": "ms",
+      "absolute": "1",
+      "relative": "0"
+    },
+    {
+      "name": "mass budget",
+      "match": {
+        "metric": "mass"
+      },
+      "unit": "mg",
+      "absolute": "0",
+      "relative": "0.01"
+    }
+  ],
+  "fail_on": []
+}

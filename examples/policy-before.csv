@@ -1,0 +1,4 @@
+sample,metric,value,unit,source
+A,duration,1,s,raw-a:1
+B,mass,100,mg,raw-a:2
+C,duration,1,s,raw-a:3

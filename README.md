@@ -54,15 +54,36 @@ measurediff examples/robotics/repacked.csv examples/robotics/duplicate.csv --key
 
 The example assumes an external export has preserved stable event identity, clock meaning and clock domain. MeasureDiff neither parses MCAP nor validates clock synchronization, source authenticity, or physical robot behavior.
 
+## Measurement regression gate and review report (0.2.0)
+
+An opt-in tolerance policy distinguishes a *recorded change* from a *CI regression*. In the synthetic example a 1 ms duration increase and a 1% mass increase meet their explicit thresholds, so the first command exits 0 even though exact changes remain in the report. The second command records a 2 ms increase outside the duration budget and exits 1.
+
+```bash
+measurediff examples/policy-before.csv examples/policy-after.csv --key sample --key metric --value value --unit unit --source source --policy examples/policy.json --format json
+measurediff examples/policy-before.csv examples/policy-regression.csv --key sample --key metric --value value --unit unit --source source --policy examples/policy.json --format html > regression.html
+```
+
+Open the standalone HTML locally to filter axes, search exact key identities, page through rows and inspect original cells and normalized evidence. No external service. Reports include original values, source references and identifiers; keep them private.
+
+[Policy JSON](examples/policy.json) uses these rules:
+
+- `schema_version: 1`, `rules` (at most 512), `fail_on` are required; unknown or duplicate fields and overlapping rule selectors are rejected (1 MiB policy limit).
+- Each rule: unique `name`, `match` mapping declared key columns to exact nonempty strings, `unit` in the existing vocabulary, `absolute` and `relative` as nonnegative decimal **strings**. An empty match applies globally; rules must be mutually disjoint across possible keys. Unmatched quantities use exact comparison.
+- Known compatible values pass when `abs(after - before) <= max(absolute, relative * abs(before))`, after absolute conversion to the base unit. Relative is a dimensionless ratio (e.g. `"0.01"` is 1%), anchored to the **before** value, not symmetric. Zero baseline relies on absolute tolerance. All calculations are exact rational arithmetic. JSON v2 records the policy SHA-256, selected rule, delta, limit and reason codes independently of the original exact axes.
+- Added/removed keys, changed missingness and outside-tolerance deltas always violate the policy. Invalid or incomparable quantities or mismatched rule dimensions are inconclusive, never accepted by a tolerance. Optional `fail_on` choices: `representation`, `recorded_source` (changed), `unknown_source` (unknown). Source flags require `--source` and only affect matched rows.
+- With `--policy`, exit **0** means no policy violations (exact differences may exist), **1** policy violations, **2** invalid input or incomparable measurements/rules, which takes precedence. Without it, v1 report and existing exit codes are unchanged. API: `compare(..., policy=Path("examples/policy.json"))`.
+
+A tolerance defines a software review budget, not scientific equivalence, uncertainty bounds, statistically significant change, or instrument accuracy.
+
 ## Contract and limits
 
 - Long-form CSV, UTF-8 (BOM accepted), exact header names; repeat `--key` for composite identity. Empty key components, duplicate keys, duplicate headers, missing required columns, malformed syntax or inconsistent row width are input errors. No row pairing by order, key trimming, case folding, or integer coercion.
 - Each file is read once. Inputs are read-only; no network requests. JSON reports all matched, added, and removed keys in stable sorted order and includes the original cells and physical line-start/end positions, not guessed row numbers.
-- Exact base-10 scaling for a small, case-sensitive unit vocabulary: time (s, ms, us, µs), length (m, cm, mm, um, µm), mass (kg, g, mg, ug, µg, ng), volume (L, mL, uL, µL, nL), molar concentration (M, mM, uM, µM, nM). No UCUM claim, inferred units, tolerance, affine/log units, or conversion across dimensions. JSON represents each known quantity as integer-string coefficient × 10^exponent in its dimension's base unit; conversion never rounds via Decimal context.
+- Exact base-10 scaling for a small, case-sensitive unit vocabulary: time (s, ms, us, µs), length (m, cm, mm, um, µm), mass (kg, g, mg, ug, µg, ng), volume (L, mL, uL, µL, nL), molar concentration (M, mM, uM, µM, nM). No UCUM claim, inferred units, affine/log units, or conversion across dimensions. JSON represents each known quantity as integer-string coefficient × 10^exponent in its dimension's base unit; conversion never rounds via Decimal context.
 - Blank value means missing, not zero. Missing values are not converted. Nonempty invalid decimals and unrecognized units are reported as invalid; matched incompatible dimensions never compare equal. Numeric text must be an ASCII decimal or scientific-notation literal (≤256 characters, absolute parsed exponent ≤1000).
 - Recorded source strings are only compared as text. If either side lacks an explicitly requested source column or supplies a blank source, recorded source is unknown. Equal source strings do **not** prove that the raw source is authentic or identical. Input file SHA-256 is evidence of the specific export bytes, not proof of scientific validity.
 - A comparison is limited to the declared columns. The same key must refer to the same measurement meaning and conditions in both snapshots; the tool cannot establish that. Encode conditions in keys or explicitly verify them separately before interpreting differences. It does not validate protocols, measurement uncertainty, instrument accuracy, or privacy.
-- Exit codes: **0** for no reportable differences and no incomparable measurements; **1** for reportable differences with no incomparable measurements; **2** for invalid input or incomparable measurements (takes precedence over 1). Invalid input produces an error on stderr and no report; incomparable measurements still produce a report. An unknown recorded source alone is not a difference; JSON still records it. Text mode prints summary counts and changed/incomparable rows; JSON prints every row.
+- Default exit codes (without policy): **0** for no reportable differences and no incomparable measurements; **1** for reportable differences with no incomparable measurements; **2** for invalid input or incomparable measurements (takes precedence over 1). Invalid input produces an error on stderr and no report; incomparable measurements still produce a report. An unknown recorded source alone is not a difference; JSON still records it. Text mode prints summary counts and changed/incomparable rows; JSON prints every row.
 
 Related approaches: [daff](https://github.com/paulfitz/daff) compares keyed tables, [Consilience](https://pypi.org/project/consilience/) assesses agreement between measurements with unit and condition handling. MeasureDiff focuses on a small **version comparison** and independently reports exact quantity, representation and recorded source differences. It does not claim to replace either project or invent unit-aware comparison.
 

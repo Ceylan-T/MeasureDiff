@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "measurediff"
-version = "0.1.0"
+version = "0.2.0"
 description = "Exact, read-only comparison of keyed scientific measurement exports."
 readme = "README.md"
 requires-python = ">=3.10"

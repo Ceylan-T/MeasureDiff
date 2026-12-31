@@ -136,7 +136,8 @@ def _source(old: dict, new: dict) -> str:
     return "equal" if a == b else "changed"
 
 def compare(before: str | Path, after: str | Path, *, keys: Sequence[str],
-            value: str, unit: str, source: str | None = None) -> dict:
+            value: str, unit: str, source: str | None = None,
+            policy: str | Path | None = None) -> dict:
     """Return deterministic JSON-compatible comparison, preserving original text.
 
     Keys and values are exact; a recorded source string is not verified provenance.
@@ -175,7 +176,12 @@ def compare(before: str | Path, after: str | Path, *, keys: Sequence[str],
         for r in records)
     inconclusive = bool(summary["invalid_measurements"] or
                         summary["physical"].get("incompatible_dimension", 0))
-    return {"schema_version": 1, "before": before_meta, "after": after_meta,
+    result = {"schema_version": 1, "before": before_meta, "after": after_meta,
             "columns": {"keys": list(keys), "value": value, "unit": unit, "source": source},
             "summary": summary, "has_differences": has_differences,
             "has_incomparable_measurements": inconclusive, "records": records}
+
+    if policy is not None:
+        from .policy import apply_policy
+        return apply_policy(result, policy)
+    return result
