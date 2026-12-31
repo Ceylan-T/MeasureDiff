@@ -131,8 +131,8 @@ comparison or select JSON to inspect the complete schema v3 report.
 - Wide maps list one measurement per metric: `metric` (canonical metric name),
   `value` (original column), `unit` (either `{"constant":"ms"}` or
   `{"column":"Units"}`), and `source` (column object or null). Long maps contain
-  one measurement descriptor with `metric_column` and optional mapping
-  `metric_aliases` (original name → canonical name, or null), then the same value,
+  one measurement descriptor with `metric_column` and required
+  `metric_aliases` field (original name → canonical name, or null), then the same value,
   unit and source fields. See the actual manifests in [examples/layout](examples/layout/).
 - Composite identity uses exact strings; no implicit trimming, type coercion or
   pairing by row order. Repeated canonical identity is an input error, even if
@@ -143,7 +143,9 @@ comparison or select JSON to inspect the complete schema v3 report.
   and value/unit/source cell evidence. A unit constant declared by a manifest is
   not a unit read from a raw cell. A recorded source reference is not raw-source
   authenticity evidence.
-- Limits: 8 MiB per CSV, 100,000 expanded measurements per input.
+- Limits: 8 MiB per CSV, 1 MiB per map, 32 key aliases, 512 wide metrics,
+  100,000 expanded measurements per input and 100,000 distinct comparison keys;
+  64 MiB serialized report.
   Exit **2** for invalid mapping/input or incomparable values, with invalid maps
   producing no computed comparison. Without a policy, exit 1 means exact
   reportable differences; with a policy it means policy violations.
