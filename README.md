@@ -75,6 +75,23 @@ Open the standalone HTML locally to filter axes, search exact key identities, pa
 
 A tolerance defines a software review budget, not scientific equivalence, uncertainty bounds, statistically significant change, or instrument accuracy.
 
+## Multi-candidate release suite (0.3.0)
+
+Compare multiple independently exported candidate versions against **one read-once baseline and one read-once tolerance policy**. This is a batch gate, not a statistical comparison of biological replicates. For the bundled synthetic example:
+
+```bash
+measurediff-suite examples/policy-before.csv --candidate release-ok=examples/policy-after.csv --candidate release-regression=examples/policy-regression.csv --key sample --key metric --value value --unit unit --source source --policy examples/policy.json --format html > suite.html
+```
+
+Open `suite.html` locally. One candidate passes its tolerance budget and one violates it; the suite exits **1**. Candidate status filters, searchable baseline coverage, paginated evidence, and drill-down on a selected key expose exactly where the regression arose. Omit `--policy` for exact comparisons; choose `--format json` for the complete machine-readable suite report.
+
+- Candidate syntax is `LABEL=CSV`; labels must be unique. The user-provided order is preserved. Every report uses the same baseline bytes and policy, independently of other candidates.
+- Every baseline key has the number of expected candidates, present/absent keys, candidate input errors, known physically comparable measurements, both missing, changed missingness, incomparable results and violations. Coverage counts are not mutually exclusive (e.g. a physically comparable pair can violate a policy dimension). Error candidates stay in the denominator and are not counted as absent or present. Added keys appear in each candidate's complete detailed report.
+- Worst budget use is the exact rational ratio `delta / positive_limit` for each baseline key across candidates, never an absolute delta across different units. A nonzero delta against a zero budget is counted separately; no division by zero. Without a policy, utilization is unavailable.
+- Exit code **2** outranks **1**, which outranks **0**. Invalid baseline/policy or exceeded suite limits: no report, exit 2. Malformed or unreadable candidate: explicit error entry with no computed report; other candidates still run, but the suite exits 2. Valid candidates that have incomparable measurements retain complete individual reports. Passing candidates cannot cancel failures elsewhere.
+- Limits: 32 labeled candidates, 8 MiB per CSV, 100,000 aggregate detailed records (including baseline-key/candidate opportunity limit), 64 MiB serialized report or escaped HTML data. Reports include full private data. Existing two-file CLI and v1/v2 semantics remain unchanged.
+- Python API: `from measurediff.suite import compare_suite`, then `compare_suite(baseline, [("name", candidate)], keys=[...], value=..., unit=..., policy=...)`.
+
 ## Contract and limits
 
 - Long-form CSV, UTF-8 (BOM accepted), exact header names; repeat `--key` for composite identity. Empty key components, duplicate keys, duplicate headers, missing required columns, malformed syntax or inconsistent row width are input errors. No row pairing by order, key trimming, case folding, or integer coercion.

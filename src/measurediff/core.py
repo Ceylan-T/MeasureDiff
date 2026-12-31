@@ -63,9 +63,15 @@ def _quantity(value: str, unit: str) -> dict:
             "exponent": exponent}
 
 def _read(path: Path, keys: Sequence[str], value: str, unit: str,
-          source: str | None) -> tuple[dict, dict]:
+          source: str | None, *, max_bytes: int | None = None) -> tuple[dict, dict]:
     try:
-        raw = path.read_bytes()
+        if max_bytes is None:
+            raw = path.read_bytes()
+        else:
+            with path.open("rb") as f:
+                raw = f.read(max_bytes + 1)
+            if len(raw) > max_bytes:
+                raise InputError(f"{path.name}: exceeds suite per-file byte limit")
         # BOM accepted; no normalization of the contents or keys.
         stream = io.StringIO(raw.decode("utf-8-sig"), newline="")
     except (OSError, UnicodeError) as exc:
@@ -135,21 +141,17 @@ def _source(old: dict, new: dict) -> str:
         return "unknown"
     return "equal" if a == b else "changed"
 
-def compare(before: str | Path, after: str | Path, *, keys: Sequence[str],
-            value: str, unit: str, source: str | None = None,
-            policy: str | Path | None = None) -> dict:
-    """Return deterministic JSON-compatible comparison, preserving original text.
-
-    Keys and values are exact; a recorded source string is not verified provenance.
-    Each row is a declared measurement; unselected columns are outside scope.
-    """
+def _columns(keys, value, unit, source):
     if isinstance(keys, str):
         raise InputError("keys must be a sequence of column names")
     names = [*keys, value, unit] + ([source] if source is not None else [])
     if not keys or any(not isinstance(n, str) or not n for n in names) or len(set(names)) != len(names):
         raise InputError("key, value, unit and source columns must be distinct nonempty names")
-    before_rows, before_meta = _read(Path(before), keys, value, unit, source)
-    after_rows, after_meta = _read(Path(after), keys, value, unit, source)
+    return {"keys": list(keys), "value": value, "unit": unit, "source": source}
+
+
+def _compare_rows(before_rows, before_meta, after_rows, after_meta, columns):
+    keys = columns["keys"]
     records = []
     for key in sorted(before_rows.keys() | after_rows.keys()):
         old, new = before_rows.get(key), after_rows.get(key)
@@ -177,10 +179,25 @@ def compare(before: str | Path, after: str | Path, *, keys: Sequence[str],
     inconclusive = bool(summary["invalid_measurements"] or
                         summary["physical"].get("incompatible_dimension", 0))
     result = {"schema_version": 1, "before": before_meta, "after": after_meta,
-            "columns": {"keys": list(keys), "value": value, "unit": unit, "source": source},
+            "columns": dict(columns),
             "summary": summary, "has_differences": has_differences,
             "has_incomparable_measurements": inconclusive, "records": records}
 
+    return result
+
+
+def compare(before: str | Path, after: str | Path, *, keys: Sequence[str],
+            value: str, unit: str, source: str | None = None,
+            policy: str | Path | None = None) -> dict:
+    """Return deterministic JSON-compatible comparison, preserving original text.
+
+    Keys and values are exact; a recorded source string is not verified provenance.
+    Each row is a declared measurement; unselected columns are outside scope.
+    """
+    columns = _columns(keys, value, unit, source)
+    before_rows, before_meta = _read(Path(before), columns["keys"], value, unit, source)
+    after_rows, after_meta = _read(Path(after), columns["keys"], value, unit, source)
+    result = _compare_rows(before_rows, before_meta, after_rows, after_meta, columns)
     if policy is not None:
         from .policy import apply_policy
         return apply_policy(result, policy)

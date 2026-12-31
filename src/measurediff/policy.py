@@ -103,7 +103,11 @@ def _read_policy(path, columns):
 
 def apply_policy(report, path):
     """Annotate a fresh report in place with an opt-in independent policy axis."""
-    meta, rules = _read_policy(path, report["columns"])
+    return _apply_loaded_policy(report, _read_policy(path, report["columns"]))
+
+
+def _apply_loaded_policy(report, loaded):
+    meta, rules = loaded
     flags = set(meta["fail_on"])
     for row in report["records"]:
         matched = next((entry for entry in rules if all(

@@ -1,0 +1,22 @@
+// Run only against the self-generated synthetic suite HTML.
+const fs=require('node:fs'), assert=require('node:assert/strict'), {JSDOM}=require('jsdom');
+const html=fs.readFileSync(process.argv[2],'utf8');
+const dom=new JSDOM(html,{runScripts:'dangerously'});
+const d=dom.window.document,$=id=>d.getElementById(id);
+assert.match($('state').textContent,/Difference \/ violation/);
+assert.equal($('candidateRows').children.length,2);
+assert.equal($('coverageRows').children.length,3);
+$('candidateFilter').value='1'; $('candidateFilter').onchange();
+assert.equal($('candidateRows').children.length,1);
+$('candidateRows').querySelector('button').click();
+assert.match($('drillTitle').textContent,/release-regression/);
+$('recordFilter').value='fault'; $('recordFilter').onchange();
+assert.equal($('recordRows').children.length,1);
+assert.match($('details').textContent,/outside_tolerance/);
+$('covFilter').value='faults'; $('covFilter').onchange();
+assert.equal($('coverageRows').children.length,1);
+assert.match($('coverageRows').textContent,/2 ×/);
+$('coverageRows').querySelector('button').click();
+assert.match($('details').textContent,/1002/);
+$('clearKey').click(); assert.equal($('recordRows').children.length,3);
+dom.window.close();

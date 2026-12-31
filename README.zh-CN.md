@@ -75,6 +75,23 @@ measurediff examples/policy-before.csv examples/policy-regression.csv --key samp
 
 容差是软件审核预算，不能证明科学等效、不确定度、统计显著性或仪器准确度。
 
+## 多候选版本回归工作台（0.3.0）
+
+将多份独立导出的候选版本与**同一份仅读取一次的基线及容差策略**比较。这是批量回归门禁，不是生物学重复样本的统计分析。使用内置合成示例：
+
+```bash
+measurediff-suite examples/policy-before.csv --candidate release-ok=examples/policy-after.csv --candidate release-regression=examples/policy-regression.csv --key sample --key metric --value value --unit unit --source source --policy examples/policy.json --format html > suite.html
+```
+
+在本地打开 `suite.html`：一个候选版本通过容差门禁，另一版本违反阈值，整体退出码为 **1**。支持候选状态筛选、基线覆盖率搜索、分页证据和按键下钻，定位具体回归。省略 `--policy` 则执行精确比较；`--format json` 输出完整机器可读报告。
+
+- 候选格式为 `LABEL=CSV`，标签唯一，保留输入顺序。每个候选独立使用相同基线字节和策略，与其他候选无关。
+- 每个基线键统计预期候选数、键存在/缺失、候选输入错误、物理量已知且可比较、两侧测量缺失、缺失状态改变、不可比和违规。不同统计可重叠（例如物理量可比较但违反策略量纲）。输入错误保留在总数中，既不计为存在也不计为缺失。新增键收录在各候选的完整报告。
+- 每个基线键的最差预算使用量为跨候选比较精确有理数 `delta / positive_limit`，不跨量纲比较绝对差值。零预算且差值非零的违规另计，不除以零。未启用策略时不计算预算使用量。
+- 退出码 **2** 优先于 **1**，再优先于 **0**。基线/策略非法或超出工作台限制时不输出报告，返回 2；候选文件非法或不可读时保留明确错误条目、不生成该候选的计算报告，继续审核其他候选，但整体返回 2。合法输入中的不可比测量仍保留完整单候选报告，通过的候选不能抵消其他失败。
+- 限制：最多 32 个带标签候选，每份 CSV 8 MiB，最多 100,000 条详细记录（同时限制基线键与候选组合数），序列化报告或转义后 HTML 数据 64 MiB。报告包含完整私有数据。原双文件命令行及 v1/v2 行为不变。
+- Python API：`from measurediff.suite import compare_suite`，再调用 `compare_suite(baseline, [("name", candidate)], keys=[...], value=..., unit=..., policy=...)`。
+
 ## 数据约定和限制
 
 - 长表 CSV，UTF-8（接受 BOM），列名精确匹配；重复传入 `--key` 指定复合键。拒绝空键、重复键、重复表头、必需列缺失、CSV 语法异常或字段数量异常。不按行序配对、不修剪键或改变大小写，不将键转为数字。
