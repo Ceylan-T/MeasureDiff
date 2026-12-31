@@ -77,6 +77,7 @@ const box=(p,cls='')=>add(p,'div','',cls);
 const pretty=s=>String(s).replaceAll('_',' ');
 const axes=[['identity','Row identity'],['physical','Physical quantity'],['representation','Representation'],['recorded_source','Recorded source']];
 const policy=!!result.policy;
+const mapped=!!result.layout;
 if(policy)axes.push(['policy','Policy']);
 const field=(r,axis)=>axis==='policy'?r.policy?.status||'not_applicable':r[axis];
 function color(value){
@@ -112,6 +113,29 @@ for(const [label,side] of [['Before',result.before],['After',result.after]]){
   fieldValue(dl,'File',side.file);fieldValue(dl,'Rows',String(side.rows));
   fieldValue(dl,'Recorded source column',side.source_column_present?'Present':'Not available');
   fieldValue(dl,'SHA-256',side.sha256);
+  if(mapped){
+    fieldValue(dl,'Mapping SHA-256',side.map_sha256??'(unavailable)');
+    if(side.raw_rows!=null)fieldValue(dl,'Original CSV rows',String(side.raw_rows));
+    if(side.expanded_rows!=null)fieldValue(dl,'Mapped measurement rows',String(side.expanded_rows));
+    const map=label==='Before'?result.layout.before_map:result.layout.after_map;
+    if(map){
+      fieldValue(dl,'Original layout',map.layout);
+      const detail=add(card,'details');add(detail,'summary','Explicit source mapping');
+      add(detail,'pre',JSON.stringify(map,null,2));
+    }
+  }
+}
+let originQuery=null,originSide=null;
+if(mapped){
+  const row=$('query').parentElement.parentElement;
+  const label=add(row,'label');add(label,'span','Search raw origin (case insensitive)');
+  originQuery=add(label,'input','');originQuery.type='search';originQuery.id='origin-query';
+  originQuery.placeholder='Raw column name or original metric token';
+  const sideLabel=add(row,'label');add(sideLabel,'span','Origin side');
+  originSide=add(sideLabel,'select');originSide.id='origin-side';
+  for(const [value,name] of [['','Either input'],['before','Before'],['after','After']])add(originSide,'option',name).value=value;
+  originQuery.oninput=originSide.onchange=()=>refresh(true);
+  add($('policyEvidence'),'p','The explicit mappings link canonical measurements to source records and cells. Mapping provenance does not prove source authenticity.','muted');
 }
 if(policy){
   const div=$('policyEvidence');add(div,'hr');const d=add(div,'details');add(d,'summary','Policy configuration and fingerprint');
@@ -136,7 +160,10 @@ const pageSize=30;
 function refresh(resetPage=false){
   if(resetPage)page=0;
   const q=$('query').value.toLowerCase(),view=scope.value;
-  const subset=result.records.filter(r=>
+  const rawQuery=originQuery?.value.toLowerCase()||'';
+  const sides=originSide?.value?[originSide.value]:['before','after'];
+  const matchesOrigin=r=>!rawQuery||sides.some(side=>r[side]?.origin&&JSON.stringify(r[side].origin).toLowerCase().includes(rawQuery));
+  const subset=result.records.filter(r=>matchesOrigin(r)&&
     (!q||Object.entries(r.key).some(([k,v])=>k.toLowerCase().includes(q)||v.toLowerCase().includes(q)))&&
     (!view||(view==='differences'&&relevant(r))||(view==='incomparable'&&incomparable(r))||(view==='violations'&&violated(r)))&&
     axes.every(([axis])=>!fields[axis].value||field(r,axis)===fields[axis].value));
@@ -172,6 +199,29 @@ function showSide(parent,label,side){
     fieldValue(dl,'Exact normalized quantity',q.coefficient+' × 10^'+q.exponent+' '+q.base_unit);
     fieldValue(dl,'Dimension',q.dimension);
   }else if(q.reason)fieldValue(dl,'Reason',pretty(q.reason));
+  if(side.origin){
+    add(card,'hr');add(card,'h3','Original cell lineage');
+    const origin=side.origin;
+    const lineage=add(card,'dl');
+    fieldValue(lineage,'Source layout',origin.layout);
+    for(const [alias,column] of Object.entries(origin.key_columns||{}))
+      fieldValue(lineage,'Key '+alias+' · raw column',JSON.stringify(column));
+    fieldValue(lineage,'Value · raw column',JSON.stringify(origin.value_column));
+    function mappedField(label,field){
+      if(!field){fieldValue(lineage,label,'Not mapped');return}
+      if(Object.hasOwn(field,'constant')){
+        fieldValue(lineage,label+' · manifest constant',JSON.stringify(field.constant));
+      }else{
+        fieldValue(lineage,label+' · raw column',JSON.stringify(field.column));
+        if(Object.hasOwn(field,'raw'))fieldValue(lineage,label+' · original token',JSON.stringify(field.raw));
+      }
+    }
+    mappedField('Unit',origin.unit);mappedField('Recorded source',origin.source);
+    mappedField('Metric',origin.metric);
+    fieldValue(lineage,'Mapping SHA-256',origin.map_sha256);
+    const evidence=add(card,'details');add(evidence,'summary','Complete origin evidence');add(evidence,'pre',JSON.stringify(origin,null,2));
+    add(card,'p','Manifest constants are declared mapping values, not raw CSV observations.','muted');
+  }
 }
 function showDetail(){
   const p=$('detail');p.replaceChildren();add(p,'h2','Measurement evidence');
@@ -192,7 +242,7 @@ function showDetail(){
   }
 }
 scope.onchange=()=>refresh(true);$('query').oninput=()=>refresh(true);
-$('reset').onclick=()=>{$('query').value='';scope.value='';for(const e of Object.values(fields))e.value='';refresh(true)};
+$('reset').onclick=()=>{$('query').value='';if(originQuery){originQuery.value='';originSide.value=''}scope.value='';for(const e of Object.values(fields))e.value='';refresh(true)};
 $('prev').onclick=()=>{page--;refresh()};$('next').onclick=()=>{page++;refresh()};
 refresh();
 </script>

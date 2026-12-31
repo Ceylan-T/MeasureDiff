@@ -1,0 +1,21 @@
+// Node + jsdom 26 against a trusted synthetic layout report.
+const fs=require('node:fs'),assert=require('node:assert/strict'),{JSDOM}=require('jsdom');
+const dom=new JSDOM(fs.readFileSync(process.argv[2],'utf8'),{runScripts:'dangerously'});
+const d=dom.window.document,$=id=>d.getElementById(id),view=()=>$('detail').textContent;
+assert.match($('status').textContent,/exit 1/);
+assert.match($('inputs').textContent,/Mapping SHA-256/);
+assert.match($('inputs').textContent,/wide/);assert.match($('inputs').textContent,/long/);
+assert.match(view(),/Original cell lineage/);assert.match(view(),/Duration \(ms\)/);
+assert.match(view(),/Unit · manifest constant/);assert.match(view(),/Unit · raw column/);
+assert.match(view(),/Metric · original token/);assert.match(view(),/elapsed/);
+$('origin-query').value='Duration (ms)';$('origin-query').oninput();
+assert.equal($('rows').children.length,2);
+$('origin-side').value='after';$('origin-side').onchange();
+assert.equal($('rows').children.length,0);
+$('origin-side').value='before';$('origin-side').onchange();
+assert.equal($('rows').children.length,2);
+$('reset').click();assert.equal($('rows').children.length,4);
+$('query').value='007';$('query').oninput();assert.equal($('rows').children.length,2);
+assert.match(view(),/007/);
+dom.window.close();
+console.log('MeasureDiff mapped layout UI OK');

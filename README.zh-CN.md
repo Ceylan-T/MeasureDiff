@@ -92,6 +92,55 @@ measurediff-suite examples/policy-before.csv --candidate release-ok=examples/pol
 - 限制：最多 32 个带标签候选，每份 CSV 8 MiB，最多 100,000 条详细记录（同时限制基线键与候选组合数），序列化报告或转义后 HTML 数据 64 MiB。报告包含完整私有数据。原双文件命令行及 v1/v2 行为不变。
 - Python API：`from measurediff.suite import compare_suite`，再调用 `compare_suite(baseline, [("name", candidate)], keys=[...], value=..., unit=..., policy=...)`。
 
+## 比较宽表与长表测量导出
+
+实验室软件与仪器经常以不同表格布局导出相同观测。无需人工在电子表格中
+重排数据，独立的布局清单明确指定原始列如何映射到统一主键、指标、数值、
+单位与记录的来源引用。不会改动原始导出文件。相关宽表、长表转换概念可参见
+[pandas 数据重排说明](https://pandas.pydata.org/docs/user_guide/reshaping.html)，
+MeasureDiff 本身不需要 pandas。
+
+```bash
+measurediff-layout examples/layout/before.csv examples/layout/after.csv \
+  --before-map examples/layout/before-map.json --after-map examples/layout/after-map.json \
+  --policy examples/layout/policy.json --format html > layout.html
+```
+
+本地打开独立 HTML。合成 before 文件中每行有两项测量，after 文件每项
+测量独占一行，单位、记录顺序、列名和指标名称均有变化。原始编号
+`007` 与 `7` 不会被合并。四条测量记录采用统一复合身份
+`(run, sample, metric)`（别名排序后追加保留的 metric 主键）。
+
+| 样本 / 指标 | Before → after | 含义 |
+| --- | --- | --- |
+| 007 / duration | 1000 ms → 1 s | 物理量相等；表示和记录的来源发生变化。 |
+| 007 / mass | 1000 mg → 1.005 g | 增加 5 mg，在配置的 10 mg 绝对容差范围内。 |
+| 7 / duration | 1000 ms → 1.002 s | 增加 2 ms，超出配置的 1 ms 绝对容差。 |
+| 7 / mass | 2000 mg → 2 g | 物理量相等，表示发生变化。 |
+
+采用该策略时，示例预期退出码为 **1**。省略策略可执行精确比较，
+选择 JSON 格式可获取完整的 schema v3 报告。
+
+- 清单使用 `schema_version: 1`、`layout: "wide" | "long"`、
+  `keys`（统一主键名称映射到原始列名）、`ignore`（明确排除列）
+  及 `measurements`。原始的每一列都须声明或明确忽略，不自动推断映射。
+- 宽表每种指标配置一个描述：`metric`（统一指标名称）、`value`
+  （原始值列）、`unit`（`{"constant":"ms"}` 或 `{"column":"Units"}`）
+  和 `source`（列对象或 null）。长表使用单个描述，其中 `metric_column`
+  指定指标列，`metric_aliases` 指定原名称到统一名称的映射或 null，
+  其他值、单位和来源字段一致。参见 [examples/layout](examples/layout/) 中的实际清单。
+- 复合身份精确比较字符串，不隐式去空格、转类型或按行序配对；
+  统一主键重复视为输入错误，即使原因是两个别名映射到同一指标。
+  空值仍为缺失而非零值；延用已有兼容单位及容差策略约定。
+- 映射报告保留原文件及清单 SHA-256、原始列名、行跨度、指标别名或常量
+  的声明来源和值/单位/来源单元格证据。清单指定的单位常量不冒充原始单元格
+  中读取的单位。记录的来源引用也并不能证明原始数据真实性。
+- 限制：每个 CSV 8 MiB、每份输入展开后最多 100,000 项测量。
+  输入/映射无效或物理量不可比较，退出码为 **2**；映射无效不生成计算报告。
+  不使用策略时，退出码 1 表示精确比较存在可报告差异；使用策略则表示违规。
+  布局映射和容差不能证明科学等效性。报告可能含私有样本标识和来源引用，
+  分享前应检查。Shell 重定向会覆盖原有文件，请选择新输出路径。
+
 ## 数据约定和限制
 
 - 长表 CSV，UTF-8（接受 BOM），列名精确匹配；重复传入 `--key` 指定复合键。拒绝空键、重复键、重复表头、必需列缺失、CSV 语法异常或字段数量异常。不按行序配对、不修剪键或改变大小写，不将键转为数字。

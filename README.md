@@ -92,6 +92,65 @@ Open `suite.html` locally. One candidate passes its tolerance budget and one vio
 - Limits: 32 labeled candidates, 8 MiB per CSV, 100,000 aggregate detailed records (including baseline-key/candidate opportunity limit), 64 MiB serialized report or escaped HTML data. Reports include full private data. Existing two-file CLI and v1/v2 semantics remain unchanged.
 - Python API: `from measurediff.suite import compare_suite`, then `compare_suite(baseline, [("name", candidate)], keys=[...], value=..., unit=..., policy=...)`.
 
+## Compare wide and long measurement exports
+
+Laboratory software and instruments often export the same observations in
+different layouts. Instead of requiring a manual spreadsheet reshaping step, a
+separate layout manifest declares how the columns map to common keys, metric
+names, values, units and recorded source references. The original exports remain
+unchanged. See [wide and long layouts in pandas](https://pandas.pydata.org/docs/user_guide/reshaping.html)
+for related reshaping concepts; MeasureDiff needs no pandas dependency.
+
+```bash
+measurediff-layout examples/layout/before.csv examples/layout/after.csv \
+  --before-map examples/layout/before-map.json --after-map examples/layout/after-map.json \
+  --policy examples/layout/policy.json --format html > layout.html
+```
+
+Open the standalone HTML in a browser. The synthetic before file has two
+measurements per wide row; the after file puts each measurement on its own row,
+changes units, reorders observations, and uses different column and metric names.
+The original IDs `007` and `7` remain distinct, not merged. Four normalized
+measurements share the canonical identity `(run, sample, metric)` (aliases sorted,
+with reserved metric key added).
+
+| Sample / metric | Before → after | Meaning |
+| --- | --- | --- |
+| 007 / duration | 1000 ms → 1 s | Physically equal; representation and recorded source change. |
+| 007 / mass | 1000 mg → 1.005 g | +5 mg, within the configured 10 mg absolute budget. |
+| 7 / duration | 1000 ms → 1.002 s | +2 ms, outside the configured 1 ms absolute budget. |
+| 7 / mass | 2000 mg → 2 g | Physically equal; representation change. |
+
+The demo intentionally exits **1** under the policy. Omit the policy for exact
+comparison or select JSON to inspect the complete schema v3 report.
+
+- Manifests use `schema_version: 1`, `layout: "wide" | "long"`,
+  `keys` (canonical key aliases to original column names), `ignore`
+  (explicitly excluded columns), and `measurements`. Every original column must
+  be declared or explicitly ignored. No inferred mappings.
+- Wide maps list one measurement per metric: `metric` (canonical metric name),
+  `value` (original column), `unit` (either `{"constant":"ms"}` or
+  `{"column":"Units"}`), and `source` (column object or null). Long maps contain
+  one measurement descriptor with `metric_column` and optional mapping
+  `metric_aliases` (original name → canonical name, or null), then the same value,
+  unit and source fields. See the actual manifests in [examples/layout](examples/layout/).
+- Composite identity uses exact strings; no implicit trimming, type coercion or
+  pairing by row order. Repeated canonical identity is an input error, even if
+  two aliases map to the same metric. Blank values remain missing, rather than
+  being converted to zero. Existing compatible-unit and tolerance rules apply.
+- The mapped report includes original file hashes and manifest hashes, as well as
+  the actual source columns, original row spans, metric alias/constant origins,
+  and value/unit/source cell evidence. A unit constant declared by a manifest is
+  not a unit read from a raw cell. A recorded source reference is not raw-source
+  authenticity evidence.
+- Limits: 8 MiB per CSV, 100,000 expanded measurements per input.
+  Exit **2** for invalid mapping/input or incomparable values, with invalid maps
+  producing no computed comparison. Without a policy, exit 1 means exact
+  reportable differences; with a policy it means policy violations.
+  Never infer scientific equivalence from a layout mapping or tolerance.
+  Reports may include private sample IDs and raw references; inspect before
+  sharing. Shell redirection replaces existing files; choose a fresh output.
+
 ## Contract and limits
 
 - Long-form CSV, UTF-8 (BOM accepted), exact header names; repeat `--key` for composite identity. Empty key components, duplicate keys, duplicate headers, missing required columns, malformed syntax or inconsistent row width are input errors. No row pairing by order, key trimming, case folding, or integer coercion.

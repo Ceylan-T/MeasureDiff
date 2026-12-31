@@ -1,0 +1,5 @@
+Run,Sample,Measure,Result,Units,Raw ref,Comment
+R1,7,weight,2,g,raw/B-mass,synthetic
+R1,007,elapsed,1,s,repacked/A-time,synthetic
+R1,7,elapsed,1.002,s,raw/B-time,synthetic
+R1,007,weight,1.005,g,raw/A-mass,synthetic

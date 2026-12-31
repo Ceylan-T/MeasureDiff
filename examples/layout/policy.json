@@ -1,0 +1,24 @@
+{
+  "schema_version": 1,
+  "rules": [
+    {
+      "name": "duration-1ms",
+      "match": {
+        "metric": "duration"
+      },
+      "unit": "ms",
+      "absolute": "1",
+      "relative": "0"
+    },
+    {
+      "name": "mass-10mg",
+      "match": {
+        "metric": "mass"
+      },
+      "unit": "mg",
+      "absolute": "10",
+      "relative": "0"
+    }
+  ],
+  "fail_on": []
+}

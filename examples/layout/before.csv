@@ -1,0 +1,3 @@
+Batch,Sample ID,Duration (ms),Duration raw,Mass (mg),Mass raw,Note
+R1,007,1000,raw/A-time,1000,raw/A-mass,synthetic
+R1,7,1000,raw/B-time,2000,raw/B-mass,synthetic

@@ -1,0 +1,33 @@
+{
+  "schema_version": 1,
+  "layout": "wide",
+  "keys": {
+    "run": "Batch",
+    "sample": "Sample ID"
+  },
+  "ignore": [
+    "Note"
+  ],
+  "measurements": [
+    {
+      "metric": "duration",
+      "value": "Duration (ms)",
+      "unit": {
+        "constant": "ms"
+      },
+      "source": {
+        "column": "Duration raw"
+      }
+    },
+    {
+      "metric": "mass",
+      "value": "Mass (mg)",
+      "unit": {
+        "constant": "mg"
+      },
+      "source": {
+        "column": "Mass raw"
+      }
+    }
+  ]
+}
